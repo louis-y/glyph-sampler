@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Glyph Sampler</title>
+    <meta
+      name="description"
+      content="Animated letterforms built from geometric modules and ASCII characters."
+    />
+    <link rel="icon" href="./assets/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" href="./assets/favicon-96x96.png" type="image/png" sizes="96x96" />
+    <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Glyph Sampler" />
+    <meta property="og:description" content="Animated letterforms built from geometric modules and ASCII characters." />
+    <meta property="og:url" content="https://louis-y.github.io/glyph-sampler/" />
+    <meta property="og:image" content="https://louis-y.github.io/glyph-sampler/assets/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A capital A made of pink squares, black contours and ASCII characters on a dotted orange background." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      @font-face {
+        font-family: "BDO Grotesk";
+        src: url("https://fonts.loupandthesky.com/BDOGrotesk/BDOGrotesk-VF.woff2") format("woff2");
+        font-weight: 400 700;
+        font-display: swap;
+      }
+      * { box-sizing: border-box }
+      body {
+        margin: 0;
+        background: white;
+        color: black;
+        font: clamp(11px, 1.18vh, 16px)/1.2 "BDO Grotesk", Arial, sans-serif;
+        font-optical-sizing: auto;
+        --row: max(2.85em, 31px);
+        --gap: 1em;
+        --paper: #f6f6f6;
+        --fill: #e7e7e7;
+      }
+      h1 { text-align: center; font-size: 1.5em; font-weight: 400; margin: 2vh 0 0 }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 23em;
+        gap: 2em;
+        width: min(94%, calc(max(76.45vh, 57em) + 25em), 90em);
+        margin: max(2em, calc(9.78vh - 1.8em)) auto 3em;
+      }
+      canvas { width: 100%; height: auto; position: sticky; top: 1em; align-self: start }
+      aside, #sliders, .actions { display: flex; flex-direction: column; gap: var(--gap); min-width: 0 }
+      input, button { font: inherit; letter-spacing: inherit; color: inherit; margin: 0; border: none; padding: 0 }
+      button, summary, input:not([type=text]), .checks label { cursor: pointer }
+      #letter {
+        background: white;
+        font-size: 3em;
+        height: 1.33em;
+        padding-left: .1em;
+        border-bottom: 1px solid black;
+        border-radius: 0;
+        margin-bottom: .26em;
+        min-width: 0;
+      }
+      #letter:focus { outline: none; border-bottom-width: 2px }
+      button, summary, .control {
+        background: var(--paper);
+        border-radius: .68em;
+        height: var(--row);
+        padding: 0 1em;
+      }
+      details { position: relative }
+      details[open] { z-index: 2 }
+      summary, .control { display: flex; align-items: center; gap: .8em }
+      #format summary span { margin: 0; flex: 1; text-align: center }
+      #format button { text-align: center; padding-inline: .5em }
+      summary::-webkit-details-marker { display: none }
+      summary span { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+      summary::after {
+        content: "";
+        width: .46em;
+        height: .46em;
+        border: solid;
+        border-width: 0 1px 1px 0;
+        transform: translateY(-.12em) rotate(45deg);
+        flex: none;
+      }
+      .options {
+        position: absolute;
+        inset: 100% 0 auto;
+        background: var(--paper);
+        border-radius: 0 0 .68em .68em;
+        box-shadow: 0 3px 5px #0002;
+        padding-bottom: .65em;
+        max-height: min(24em, 42vh);
+        overflow: auto;
+      }
+      details[open] summary { border-radius: .68em .68em 0 0 }
+      .up .options { inset: auto 0 100%; border-radius: .68em .68em 0 0; padding: .5em 0; box-shadow: 0 -2px 6px #0002 }
+      details.up[open] summary { border-radius: 0 0 .68em .68em }
+      .options button { display: block; width: 100%; height: 2.32em; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+      .options [aria-pressed=true] { font-weight: 550 }
+      .options button:hover, summary:hover { background: #eee }
+      .control { position: relative; isolation: isolate; justify-content: space-between }
+      .control::before {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: var(--level);
+        background: var(--fill);
+        border-radius: inherit;
+        z-index: -1;
+      }
+      .control::after {
+        content: "";
+        position: absolute;
+        left: calc(var(--level) - 1em);
+        height: 1.05em;
+        width: 2px;
+        background: black;
+        border-radius: 2px;
+        z-index: -1;
+      }
+      input[type=range] { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 3em 0 var(--start); opacity: 0; cursor: ew-resize }
+      .control:focus-within { outline: 2px solid #555 }
+      .checks, .buttons, .colors { display: grid; grid-template-columns: repeat(2, 1fr); gap: .6em }
+      .checks { padding: .45em .2em; gap: 1em .6em }
+      .checks label { display: flex; gap: .4em; align-items: center }
+      input[type=checkbox] { accent-color: black; width: 1.15em; height: 1.15em }
+      .colors { grid-template-columns: repeat(4, 1fr); gap: .4em; padding-left: .25em }
+      input[type=color] { width: 100%; height: 3.35em; background: transparent; border-radius: .2em; overflow: hidden }
+      input::-webkit-color-swatch-wrapper { padding: 0 }
+      input::-webkit-color-swatch { border: none }
+      input::-moz-color-swatch { border: none }
+      .actions { margin-top: auto; padding-top: 1em }
+      .buttons > button { background: var(--fill) }
+      .buttons > button:hover { background: #ddd }
+      .buttons:last-child { grid-template-columns: 1fr 5.8em }
+      footer { padding-left: .25em; font-size: min(.9em, 3.8vw) }
+      footer a { color: inherit; text-decoration: none }
+      footer a:hover { text-decoration: underline }
+      .is-embedded > h1 { display: none }
+      .is-embedded > main > aside > footer { display: none }
+      .is-embedded > main { margin-block: 1em }
+      @media (width > 780px) {
+        body.is-embedded {
+          min-height: 100dvh;
+          display: flex;
+          flex-direction: column;
+          padding-block: 1em;
+          /* Compact short embeds without changing the shared font size. */
+          --row: min(2.5em, 4.5dvh);
+          --gap: min(.6em, 1dvh);
+        }
+        .is-embedded > main {
+          flex: none;
+          width: min(94%, calc(100dvh + 23em), 75em);
+          margin-block: auto;
+          align-items: center;
+        }
+        .is-embedded canvas { position: static; align-self: center }
+        .is-embedded aside { align-self: stretch }
+        .is-embedded .actions { padding-top: .4em }
+      }
+      @media (max-width: 780px) {
+        body { font-size: 14px }
+        main { grid-template-columns: 100%; max-width: 36em; margin-top: 2em }
+        canvas { position: static }
+        h1 { font-size: 1.25em }
+      }
+    </style>
+  </head>
+  <body>
+    <script>
+      if (window.self !== window.top && new URLSearchParams(location.search).get('embed') === '1') {
+        document.body.classList.add('is-embedded');
+      }
+    </script>
+    <h1>Glyph Sampler</h1>
+    <main>
+      <canvas id="art" width="1080" height="1080" aria-label="Animated modular typography preview"></canvas>
+      <aside>
+        <input id="letter" type="text" value="A" maxlength="1" aria-label="Character to generate" />
+        <details id="font">
+          <summary>Font <span></span></summary>
+          <div class="options"></div>
+        </details>
+        <input hidden id="fontfile" type="file" accept=".ttf,.otf,.woff,.woff2" />
+        <div id="sliders"></div>
+        <div class="checks">
+          <label><input id="pixels" type="checkbox" checked /> Squares</label>
+          <label><input id="organic" type="checkbox" checked /> Clusters</label>
+          <label><input id="outline" type="checkbox" checked /> Outlines</label>
+          <label><input id="dots" type="checkbox" checked /> ASCII</label>
+        </div>
+        <details id="background">
+          <summary>Background <span></span></summary>
+          <div class="options"></div>
+        </details>
+        <details id="palette">
+          <summary>Colour palette <span></span></summary>
+          <div class="options"></div>
+        </details>
+        <div class="colors">
+          <input type="color" id="bg" aria-label="Background" />
+          <input type="color" id="c1" aria-label="Primary" />
+          <input type="color" id="c2" aria-label="Secondary" />
+          <input type="color" id="c3" aria-label="Detail" />
+        </div>
+        <div class="actions">
+          <div class="buttons">
+            <button id="play">Pause</button><button id="reset">Reset</button>
+          </div>
+          <div class="buttons">
+            <button id="download" aria-live="polite">Download</button>
+            <details id="format" class="up">
+              <summary aria-label="Download format"><span></span></summary>
+              <div class="options"></div>
+            </details>
+          </div>
+        </div>
+        <footer>
+          VERSION 2.0<br /><br />
+          © Louis A. Yau, <a href="https://loupandthesky.com/" target="_blank">Loup and the Sky.</a><br />
+          For enquiries, contact <a href="mailto:info@loupandthesky.com">info@loupandthesky.com</a>
+        </footer>
+      </aside>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id),
+        C = $("art"),
+        g = C.getContext("2d"),
+        N = 480;
+      const mask = document.createElement("canvas");
+      mask.width = mask.height = N;
+      const m = mask.getContext("2d", { willReadFrequently: true });
+      let data,
+        oldKey = "",
+        time = 0,
+        last = 0,
+        playing = true,
+        shapes = [],
+        customVersion = 0;
+      const specs = [
+        ["scale", "Scale", 25, 150, 1, 100],
+        ["density", "Grid", 18, 80, 1, 43],
+        ["freq", "Noise", 1, 12, 0.5, 5.5],
+        ["speed", "Speed", 0, 3, 0.1, 0.9],
+        ["spread", "Spread", 0, 3, 0.1, 1],
+        ["size", "Modular size", 0.3, 1.5, 0.05, 1.1],
+      ];
+      for (const [id, label, min, max, step, value] of specs) {
+        $("sliders").insertAdjacentHTML(
+          "beforeend",
+          `<label class="control"><span>${label}</span><output id="${id}v">${value}</output><input aria-label="${label}" id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"></label>`,
+        );
+        $(id).oninput = () => {
+          const input = $(id);
+          $(id + "v").textContent = input.value + (id === "scale" ? "%" : "");
+          const fraction = (input.value - min) / (max - min);
+          const style = input.parentElement.style;
+          style.setProperty("--start", id === "size" ? "7em" : "4.5em");
+          style.setProperty("--level", `calc(var(--start) + 1em + (100% - var(--start) - 3em) * ${fraction})`);
+        };
+        $(id).oninput();
+      }
+      const num = (id) => Number($(id).value);
+      function prepare() {
+        m.clearRect(0, 0, N, N);
+        m.fillStyle = "white";
+        m.font = `900 420px "${$("font").value}"`;
+        m.textAlign = "center";
+        m.textBaseline = "alphabetic";
+        let text = $("letter").value || $("letter").defaultValue,
+          met = m.measureText(text);
+        const scale = (num("scale") / 100) * Math.min(
+          1,
+          390 / met.width,
+          390 /
+            (met.actualBoundingBoxAscent + met.actualBoundingBoxDescent || 420),
+        );
+        m.save();
+        m.translate(240, 240);
+        m.scale(scale, scale);
+        m.fillText(
+          text,
+          0,
+          (met.actualBoundingBoxAscent - met.actualBoundingBoxDescent) / 2,
+        );
+        m.restore();
+        data = m.getImageData(0, 0, N, N).data;
+      }
+      function sample(x, y) {
+        x = Math.round(x);
+        y = Math.round(y);
+        return x < 0 || y < 0 || x >= N || y >= N
+          ? 0
+          : data[(y * N + x) * 4 + 3] / 255;
+      }
+      function hash(x, y) {
+        let n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+        return n - Math.floor(n);
+      }
+      // Trace exposed cell edges clockwise. Right turns keep diagonal contacts separate.
+      function contour(cells, step, size) {
+        const edges = new Map();
+        function edge(x, y, dir) {
+          const key = y * 128 + x;
+          edges.set(key, (edges.get(key) || 0) | (1 << dir));
+        }
+        for (const cell of cells) {
+          const x = cell % 128, y = Math.floor(cell / 128);
+          if (!cells.has(cell - 128)) edge(x, y, 0);
+          if (!cells.has(cell + 1)) edge(x + 1, y, 1);
+          if (!cells.has(cell + 128)) edge(x + 1, y + 1, 2);
+          if (!cells.has(cell - 1)) edge(x, y + 1, 3);
+        }
+        const dx = [1,0,-1,0], dy = [0,1,0,-1];
+        const offset = (size - 1) * step / 2;
+        const radius = step * Math.min(.4, size * .46, (2-size)*.46);
+        const point = (x,y) => x.toFixed(2) + " " + y.toFixed(2);
+        let d = "";
+        for (const [start] of edges) {
+          while (edges.get(start)) {
+            let v = start, dir = 31 - Math.clz32(edges.get(start));
+            const initial = dir;
+            let first = true;
+            do {
+              edges.set(v, edges.get(v) ^ (1 << dir));
+              v += dx[dir] + 128 * dy[dir];
+              const mask = edges.get(v);
+              const next = v === start ? initial : [1,0,3].map(turn => (dir + turn)%4).find(n => mask & (1<<n));
+              if (next !== dir) {
+                const x = (v % 128)*step + (dy[dir]+dy[next])*offset;
+                const y = Math.floor(v/128)*step - (dx[dir]+dx[next])*offset;
+                d += (first ? "M" : "L") + point(x-radius*dx[dir], y-radius*dy[dir]);
+                d += "Q" + point(x,y) + " " + point(x+radius*dx[next],y+radius*dy[next]);
+                first = false;
+              }
+              dir = next;
+            } while (v !== start);
+            d += "Z";
+          }
+        }
+        return d;
+      }
+      // Share the same vector geometry between the preview and SVG export.
+      function backgroundPaths() {
+        const paths = { Plain: "", Dots: "", Grid: "", Isometric: "" };
+        const spacing = N / 30;
+        for (let x = 0; x <= N; x += spacing) {
+          paths.Grid += `M${x} 0V${N}M0 ${x}H${N}`;
+          for (let y = 0; y <= N; y += spacing)
+            paths.Dots += `M${x} ${y}h0.01`;
+        }
+        // Diagonals at ±30° meet on every vertical, alternating by half a row.
+        const slope = 1 / Math.sqrt(3);
+        const rowHeight = 2 * spacing * slope;
+        const rise = N * slope;
+        for (let x = 0; x <= N; x += spacing)
+          paths.Isometric += `M${x} 0V${N}`;
+        const rows = Math.ceil((N + rise) / (2 * rowHeight));
+        for (let i = -rows; i <= rows; i++) {
+          const y = N / 2 + i * rowHeight;
+          paths.Isometric += `M0 ${y - rise / 2}l${N} ${rise}M0 ${y + rise / 2}l${N} ${-rise}`;
+        }
+        return paths;
+      }
+      const paths = backgroundPaths();
+      let pattern;
+      function setBackground(name) {
+        const d = paths[name];
+        pattern = d && { d, path: new Path2D(d), width: name === "Dots" ? 1.65 : 0.45 };
+      }
+      function patternInk(bg) {
+        const [r, g, b] = bg.slice(1).match(/../g).map(hex => parseInt(hex, 16));
+        return 0.299 * r + 0.587 * g + 0.114 * b > 145 ? "#00000033" : "#ffffff42";
+      }
+      function build() {
+        let key =
+          $("letter").value + "|" + $("font").value + "|" + num("scale");
+        if (key !== oldKey || !data) {
+          prepare();
+          oldKey = key;
+        }
+        let step = N / num("density"),
+          f = num("freq"),
+          spread = num("spread"),
+          size = num("size"),
+          bg = $("bg").value,
+          c1 = $("c1").value,
+          c2 = $("c2").value,
+          c3 = $("c3").value;
+        let layers = [[], [], [], []];
+        const rect = (l, x, y, w, h, r, fill, stroke = "none") =>
+          layers[l].push({ type: "rect", x, y, w, h, r, fill, stroke });
+        const symbols = "01+/*=x#%";
+        const asciiSize = step * Math.min(.82, size * .65);
+        const blocks = new Set(), traces = new Set(), gaps = new Set();
+        const phase = time * 2 * Math.PI / (5 * .9 * 1.6);
+        const count = num("density");
+        for (let j = 0; j < count; j++)
+          for (let i = 0; i < count; i++) {
+            const x = (i+.5)*step, y = (j+.5)*step;
+            const inside = sample(x,y) > .5;
+            const rad = step * (.55 + spread * .58);
+            const neighbours = [sample(x-rad,y),sample(x+rad,y),sample(x,y-rad),sample(x,y+rad)];
+            if (!inside && Math.max(...neighbours) < .5) continue;
+            const edge = !inside || Math.min(...neighbours) < .5;
+            const u = x*f*.009, v = y*f*.009, seed = hash(i,j);
+            // A travelling band, a finer countercurrent and a delayed contour.
+            const wave = Math.sin(y*.011 + phase + .72*Math.sin(u*.45-phase));
+            const grain = Math.cos(u+v*.42+phase*2)*Math.sin(v-phase);
+            const field = wave*.63 + grain*.7 + (seed-.5)*.42;
+            // Stable gaps split the moving band without flickering between frames.
+            const ink = $("organic").checked && hash(i+31,j+17) > .24 &&
+              field > (edge ? .04 : .94);
+            if (ink) blocks.add(j*128+i);
+            if ($("outline").checked && edge &&
+                .62*Math.sin(u*.39-v*.6-phase) + .48*Math.cos(v*.78+phase*2) + field*.29 > .36)
+              traces.add(j*128+i);
+            // Correlate neighbouring pairs for short horizontal glitches.
+            // Leave thin strokes intact and never stack holes or cut a third cell.
+            const cell = j*128+i;
+            const pair = hash(Math.floor((i + j%2)/2), j+53);
+            const pulse = Math.sin(phase*2 + pair*6.28 + u*.25 + v*.3);
+            const cut = inside && !ink && neighbours.filter(a => a > .5).length >= 3 &&
+              !gaps.has(cell-128) && !(gaps.has(cell-1) && gaps.has(cell-2)) &&
+              pulse + .85*(seed-.5) > (edge ? .94 : .66);
+            if (cut) gaps.add(cell);
+            const tile = inside && !cut && $("pixels").checked;
+            if (tile) {
+              const inset = Math.max(0, -grain - seed*.55);
+              const z = step*size*(.93 - .14*inset);
+              rect(0,x-z/2,y-z/2,z,z,0,c1);
+            }
+            if (!$("dots").checked || (!ink && !tile && seed < .81)) continue;
+            const index = Math.floor(seed * symbols.length + 1.4 + grain * 1.4);
+            layers[3].push({
+              type: "ascii", x, y, size: asciiSize,
+              char: symbols[index % symbols.length],
+              fill: ink && seed < .68 ? bg : c3,
+            });
+          }
+        if (blocks.size) layers[1].push({type:"path",d:contour(blocks,step,size),fill:c2});
+        if (traces.size) layers[2].push({type:"path",d:contour(traces,step,size),fill:"none",stroke:c3});
+        shapes = layers.flat();
+        g.setTransform(C.width / N, 0, 0, C.height / N, 0, 0);
+        g.fillStyle = bg;
+        g.fillRect(0, 0, N, N);
+        if (pattern) {
+          g.save();
+          g.lineCap = "round";
+          g.lineWidth = pattern.width;
+          g.strokeStyle = patternInk(bg);
+          g.stroke(pattern.path);
+          g.restore();
+        }
+        g.font = `bold ${asciiSize}px monospace`;
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        for (const s of shapes) {
+          if (s.type === "ascii") {
+            g.fillStyle = s.fill;
+            g.fillText(s.char, s.x, s.y);
+            continue;
+          }
+          if (s.type === "path") {
+            const path = new Path2D(s.d);
+            if (s.stroke) {
+              g.strokeStyle = s.stroke;
+              g.lineWidth = .8;
+              g.stroke(path);
+            } else {
+              g.fillStyle = s.fill;
+              g.fill(path);
+            }
+            continue;
+          }
+          g.beginPath();
+          if (s.type === "rect")
+            g.roundRect(s.x, s.y, s.w, s.h, Math.min(s.r, s.w / 2, s.h / 2));
+          else g.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+          if (s.fill !== "none") {
+            g.fillStyle = s.fill;
+            g.fill();
+          }
+          if (s.stroke && s.stroke !== "none") {
+            g.strokeStyle = s.stroke;
+            g.lineWidth = 0.8;
+            g.stroke();
+          }
+        }
+      }
+      function tick(now) {
+        let dt = last ? Math.min((now - last) / 1000, 0.05) : 0;
+        last = now;
+        if (playing) time += dt * num("speed") * 1.6;
+        build();
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+      function menu(id, labels, onSelect = () => {}) {
+        const root = $(id), summary = root.querySelector("summary");
+        const options = root.querySelector(".options");
+        function select(value, label = value) {
+          root.value = value;
+          summary.querySelector("span").textContent = label;
+          for (const button of options.querySelectorAll("button"))
+            button.setAttribute("aria-pressed", button.value === value);
+          onSelect(value);
+        }
+        function add(label, value = label, action = () => select(value, label)) {
+          const button = document.createElement("button");
+          button.textContent = label;
+          button.value = value;
+          button.onclick = () => {
+            root.open = false;
+            summary.focus();
+            action();
+          };
+          options.append(button);
+        }
+        for (const label of labels) add(label);
+        summary.addEventListener("click", () => {
+          root.classList.toggle("up", summary.getBoundingClientRect().top > innerHeight / 2);
+        });
+        for (const event of ["click", "focusin"])
+          document.addEventListener(event, e => {
+            if (!root.contains(e.target)) root.open = false;
+          });
+        root.onkeydown = e => {
+          if (e.key === "Escape") {
+            root.open = false;
+            summary.focus();
+          }
+          if (["ArrowDown", "ArrowUp"].includes(e.key)) {
+            e.preventDefault();
+            root.open = true;
+            const buttons = [...options.querySelectorAll("button")];
+            const i = buttons.indexOf(e.target);
+            const next = e.key === "ArrowDown" ? i + 1 : i <= 0 ? buttons.length - 1 : i - 1;
+            buttons[next % buttons.length].focus();
+          }
+        };
+        select(options.querySelector("button").value);
+        return { add, select };
+      }
+      const fonts = menu("font", ["Arial", "Impact", "Georgia", "Courier New"]);
+      fonts.add("Upload font…", "upload", () => $("fontfile").click());
+      const background = menu("background", ["Dots", "Plain", "Grid", "Isometric"], setBackground);
+      menu("format", ["MP4", "GIF", "JPG", "PNG", "SVG"]);
+      const colours = ["bg", "c1", "c2", "c3"];
+      const palettes = {
+        Rose: ["#f23d00", "#ff9eff", "#000100", "#ffffee"],
+        Green: ["#006d00", "#ffbe62", "#80d030", "#f6ffd0"],
+        Blue: ["#0049ff", "#00c7fc", "#0f0f0f", "#e6ebf6"],
+        Pop: ["#5125db", "#ff5696", "#dfff38", "#ffffff"],
+        Mono: ["#eeeeea", "#222222", "#777777", "#333333"],
+      };
+      const palette = menu("palette", Object.keys(palettes), name => {
+        if (palettes[name]) colours.forEach((id, i) => $(id).value = palettes[name][i]);
+      });
+      for (const id of colours) $(id).oninput = () => palette.select("Custom");
+      $("play").onclick = () => {
+        playing = !playing;
+        $("play").textContent = playing ? "Pause" : "Play";
+      };
+      $("reset").onclick = () => {
+        time = 0;
+        background.select("Dots");
+        $("letter").value = $("letter").defaultValue;
+        fonts.select("Arial");
+        for (const [id, , , , , v] of specs) {
+          $(id).value = v;
+          $(id).oninput();
+        }
+        for (const id of ["pixels", "organic", "outline", "dots"])
+          $(id).checked = true;
+      };
+      $("fontfile").onchange = async () => {
+        let file = $("fontfile").files[0];
+        if (!file) return;
+        try {
+          const name = "CustomFont" + ++customVersion;
+          let font = new FontFace(name, await file.arrayBuffer());
+          await font.load();
+          document.fonts.add(font);
+          fonts.add(file.name, name);
+          fonts.select(name, file.name);
+          $("fontfile").value = "";
+        } catch (e) {
+          alert("Unable to load this font.");
+        }
+      };
+      function save(blob, ext) {
+        const url = URL.createObjectURL(blob),
+          a = document.createElement("a");
+        a.href = url;
+        a.download = "glyph-sampler." + ext;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      const q = (n) => Number(n.toFixed(3));
+      function exportSvg() {
+        let svg =
+          `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1080" viewBox="0 0 480 480"><rect width="480" height="480" fill="${$("bg").value}"/>` +
+          (pattern ? `<path d="${pattern.d}" fill="none" stroke="${patternInk($("bg").value)}" stroke-width="${pattern.width}" stroke-linecap="round"/>` : "") +
+          shapes
+            .map((s) =>
+              s.type === "ascii"
+                ? `<text x="${q(s.x)}" y="${q(s.y)}" fill="${s.fill}" font-family="monospace" font-weight="bold" font-size="${q(s.size)}" text-anchor="middle" dominant-baseline="central">${s.char}</text>`
+                : s.type === "path"
+                ? `<path d="${s.d}" fill="${s.fill}" stroke="${s.stroke || "none"}" stroke-width="0.8"/>`
+                : s.type === "circle"
+                ? `<circle cx="${q(s.x)}" cy="${q(s.y)}" r="${q(s.r)}" fill="${s.fill}"/>`
+                : `<rect x="${q(s.x)}" y="${q(s.y)}" width="${q(s.w)}" height="${q(s.h)}" rx="${q(Math.min(s.r, s.w / 2, s.h / 2))}" fill="${s.fill}" stroke="${s.stroke}" stroke-width="0.8"/>`,
+            )
+            .join("") +
+          "</svg>";
+        save(new Blob([svg], { type: "image/svg+xml" }), "svg");
+      };
+      // Include blends between the chosen colours for anti-aliased edges.
+      function gifPalette() {
+        const rgb = hex => hex.slice(1, 7).match(/../g).map(v => parseInt(v, 16));
+        const base = colours.map(id => rgb($(id).value));
+        base.push(rgb(patternInk($("bg").value)));
+        const table = new Uint8Array(256 * 3);
+        const entries = [...base];
+        base.forEach((a, i) => {
+          for (const b of base.slice(i + 1))
+            for (let t = 1; t < 26; t++)
+              entries.push(a.map((v, k) => Math.round(v + (b[k] - v) * t / 26)));
+        });
+        table.set(entries.flat());
+        const cache = new Map();
+        function index(r, g, b) {
+          const key = (r << 16) | (g << 8) | b;
+          if (cache.has(key)) return cache.get(key);
+          let nearest = 0, distance = Infinity;
+          for (let i = 0; i < entries.length; i++) {
+            const [x, y, z] = entries[i];
+            const d = (r-x)**2 + (g-y)**2 + (b-z)**2;
+            if (d < distance) {
+              nearest = i;
+              distance = d;
+              if (!d) break;
+            }
+          }
+          cache.set(key, nearest);
+          return nearest;
+        }
+        return { table, index };
+      }
+
+      function gifFrame(pixels, index) {
+        // GIF LZW codes 256 and 257 clear the dictionary and end the image.
+        const dictionary = new Int16Array(4096 * 256);
+        const keys = new Int32Array(4096);
+        const data = [8, 0];
+        let block = 1, bits = 0, buffer = 0, width = 9, next = 258;
+        function byte(value) {
+          if (data[block] === 255) {
+            block = data.length;
+            data.push(0);
+          }
+          data[block]++;
+          data.push(value & 255);
+        }
+        function emit(code) {
+          buffer |= code << bits;
+          bits += width;
+          while (bits >= 8) {
+            byte(buffer);
+            buffer >>>= 8;
+            bits -= 8;
+          }
+          if (next === 1 << width && width < 12) width++;
+        }
+        emit(256);
+        let prefix = index(pixels[0], pixels[1], pixels[2]);
+        for (let i = 4; i < pixels.length; i += 4) {
+          const colour = index(pixels[i], pixels[i+1], pixels[i+2]);
+          const key = (prefix << 8) | colour;
+          if (dictionary[key]) {
+            prefix = dictionary[key];
+            continue;
+          }
+          emit(prefix);
+          if (next < 4096) {
+            keys[next] = key;
+            dictionary[key] = next++;
+          } else {
+            emit(256);
+            for (let j = 258; j < next; j++) dictionary[keys[j]] = 0;
+            next = 258;
+            width = 9;
+          }
+          prefix = colour;
+        }
+        emit(prefix);
+        emit(257);
+        if (bits) byte(buffer);
+        data.push(0);
+        return Uint8Array.from(data);
+      }
+
+      async function exportGif() {
+        const { table, index } = gifPalette();
+        const bytes = (...values) => Uint8Array.from(values);
+        const size = [C.width, C.width >> 8, C.height, C.height >> 8];
+        const parts = [
+          "GIF89a", bytes(...size, 0xf7, 0, 0), table,
+          bytes(0x21, 0xff, 11), "NETSCAPE2.0", bytes(3, 1, 0, 0, 0),
+        ];
+        const start = time, speed = num("speed") * 1.6;
+        const frameCount = 50, delay = 10; // hundredths of a second
+        const wasPlaying = playing;
+        playing = false;
+        $("download").disabled = true;
+        document.querySelector("aside").inert = true;
+        try {
+          for (let i = 0; i < frameCount; i++) {
+            time = start + i * speed * delay / 100;
+            build();
+            parts.push(
+              bytes(0x21, 0xf9, 4, 4, delay, 0, 0, 0),
+              bytes(0x2c, 0, 0, 0, 0, ...size, 0),
+              gifFrame(g.getImageData(0, 0, C.width, C.height).data, index),
+            );
+            $("download").textContent = `GIF ${(i + 1) * 100 / frameCount}%`;
+            await new Promise(requestAnimationFrame);
+          }
+          parts.push(bytes(0x3b));
+          save(new Blob(parts, { type: "image/gif" }), "gif");
+        } finally {
+          time = start;
+          playing = wasPlaying;
+          document.querySelector("aside").inert = false;
+          $("download").disabled = false;
+          $("download").textContent = "Download";
+          build();
+        }
+      }
+      async function record() {
+        const mimeType = ["video/mp4;codecs=avc1.42002a", "video/mp4"].find(
+          type => window.MediaRecorder?.isTypeSupported(type)
+        );
+        if (!mimeType || !C.captureStream)
+          throw new Error("MP4 recording is unavailable in this browser.");
+        const stream = C.captureStream(30);
+        const wasPlaying = playing;
+        const controls = document.querySelectorAll("aside input, aside button");
+        try {
+          const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 12000000 });
+          const chunks = [];
+          playing = true;
+          controls.forEach(control => control.disabled = true);
+          $("download").textContent = "Recording 5s…";
+          await new Promise((resolve, reject) => {
+            recorder.ondataavailable = e => chunks.push(e.data);
+            recorder.onerror = () => reject(new Error("MP4 recording failed."));
+            recorder.onstop = resolve;
+            recorder.start();
+            setTimeout(() => {
+              if (recorder.state === "recording") recorder.stop();
+            }, 5000);
+          });
+          const video = new Blob(chunks, { type: "video/mp4" });
+          if (!video.size) throw new Error("No video frames captured.");
+          save(video, "mp4");
+        } finally {
+          stream.getTracks().forEach(track => track.stop());
+          playing = wasPlaying;
+          controls.forEach(control => control.disabled = false);
+          $("download").textContent = "Download";
+        }
+      }
+      $("download").onclick = async () => {
+        const ext = $("format").value.toLowerCase();
+        build();
+        if (ext === "svg") return exportSvg();
+        if (ext === "mp4" || ext === "gif") {
+          try {
+            if (ext === "gif") await exportGif();
+            else await record();
+          } catch (error) {
+            alert(error.message);
+          }
+          return;
+        }
+        const type = ext === "jpg" ? "image/jpeg" : "image/" + ext;
+        C.toBlob(blob => {
+          if (blob?.type === type) save(blob, ext);
+          else alert("Unable to export " + ext.toUpperCase() + " in this browser.");
+        }, type, 0.96);
+      };
+    </script>
+  </body>
+</html>
