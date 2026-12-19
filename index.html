@@ -182,6 +182,17 @@
         .is-embedded aside { box-sizing: border-box; width: var(--embed-width); justify-self: center; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 2px 0 8px }
         .is-embedded #letter { flex: none; font-size: 22px; height: 1.5em }
         .is-embedded input[type=range] { touch-action: pan-y }
+        /* Keep menus inside the controls' scroll flow, below the artwork. */
+        .is-embedded details .options {
+          position: static;
+          max-height: none;
+          overflow: visible;
+          border-radius: 0 0 .68em .68em;
+          padding: 0 0 .65em;
+          box-shadow: none;
+        }
+        .is-embedded details[open] summary { border-radius: .68em .68em 0 0 }
+        .is-embedded .buttons { align-items: start }
       }
       .is-embedded #art { touch-action: pan-y pinch-zoom }
     </style>
@@ -593,6 +604,18 @@
         for (const label of labels) add(label);
         summary.addEventListener("click", () => {
           root.classList.toggle("up", summary.getBoundingClientRect().top > innerHeight / 2);
+        });
+        root.addEventListener("toggle", () => {
+          if (!root.open || !compactEmbed.matches ||
+              !document.body.classList.contains("is-embedded") ||
+              options.contains(document.activeElement)) return;
+          const panel = root.closest("aside");
+          const panelBounds = panel.getBoundingClientRect();
+          const menuBounds = root.getBoundingClientRect();
+          const overflow = menuBounds.bottom - panelBounds.bottom;
+          if (overflow > 0) {
+            panel.scrollTop += Math.min(overflow, Math.max(0, menuBounds.top - panelBounds.top));
+          }
         });
         for (const event of ["click", "focusin"])
           document.addEventListener(event, e => {
