@@ -166,7 +166,21 @@
         main { grid-template-columns: 100%; max-width: 36em; margin-top: 2em }
         canvas { position: static }
         h1 { font-size: 1.25em }
+        body.is-embedded { font-size: 11px; --gap: .65em; --row: 36px; overflow: hidden }
+        .is-embedded > main {
+          --embed-width: min(100%, 55dvh);
+          height: 100dvh;
+          grid-template-rows: auto minmax(0, 1fr);
+          gap: 8px;
+          margin-block: 0;
+          padding-block: 8px;
+        }
+        .is-embedded canvas { width: var(--embed-width); justify-self: center }
+        .is-embedded aside { box-sizing: border-box; width: var(--embed-width); justify-self: center; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding: 2px 0 8px }
+        .is-embedded #letter { flex: none; font-size: 22px; height: 1.5em }
+        .is-embedded input[type=range] { touch-action: pan-y }
       }
+      .is-embedded #art { touch-action: pan-y pinch-zoom }
     </style>
   </head>
   <body>
@@ -178,6 +192,26 @@
     <h1>Glyph Sampler</h1>
     <main>
       <canvas id="art" width="1080" height="1080" aria-label="Animated modular typography preview"></canvas>
+      <script>
+        if (document.body.classList.contains('is-embedded') && document.referrer) {
+          const parentOrigin = new URL(document.referrer).origin;
+          const artwork = document.getElementById('art');
+          let swipe;
+          artwork.addEventListener('pointerdown', event => {
+            if (event.pointerType !== 'touch' || !event.isPrimary) return;
+            swipe = {id: event.pointerId, x: event.clientX, y: event.clientY};
+          });
+          artwork.addEventListener('pointercancel', () => { swipe = null; });
+          artwork.addEventListener('pointerup', event => {
+            if (swipe?.id !== event.pointerId) return;
+            const dx = event.clientX - swipe.x, dy = event.clientY - swipe.y;
+            swipe = null;
+            if (Math.abs(dx) >= 44 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+              window.parent.postMessage({type: 'glyph-sampler:swipe', direction: dx < 0 ? 1 : -1}, parentOrigin);
+            }
+          });
+        }
+      </script>
       <aside>
         <input id="letter" type="text" value="A" maxlength="1" aria-label="Character to generate" />
         <details id="font">
@@ -248,6 +282,7 @@
         ["spread", "Spread", 0, 3, 0.1, 1],
         ["size", "Modular size", 0.3, 1.5, 0.05, 1.1],
       ];
+      const compactEmbed = matchMedia('(max-width: 780px)');
       for (const [id, label, min, max, step, value] of specs) {
         $("sliders").insertAdjacentHTML(
           "beforeend",
@@ -262,6 +297,38 @@
           style.setProperty("--level", `calc(var(--start) + 1em + (100% - var(--start) - 3em) * ${fraction})`);
         };
         $(id).oninput();
+        const slider = $(id);
+        let touch;
+        const updateFromTouch = event => {
+          const {left, width} = slider.getBoundingClientRect();
+          const {paddingLeft, paddingRight} = getComputedStyle(slider);
+          const inset = parseFloat(paddingLeft);
+          const trackWidth = width - inset - parseFloat(paddingRight);
+          if (trackWidth <= 0) return;
+          const fraction = Math.max(0, Math.min(1, (event.clientX - left - inset) / trackWidth));
+          slider.value = String(min + fraction * (max - min));
+          slider.dispatchEvent(new Event('input', {bubbles: true}));
+        };
+        slider.addEventListener('pointerdown', event => {
+          if (!document.body.classList.contains('is-embedded') || !compactEmbed.matches ||
+              event.pointerType !== 'touch' || !event.isPrimary) return;
+          event.preventDefault();
+          touch = {id: event.pointerId, x: event.clientX, y: event.clientY, dragging: false};
+          slider.setPointerCapture(event.pointerId);
+        });
+        slider.addEventListener('pointermove', event => {
+          if (touch?.id !== event.pointerId) return;
+          const dx = Math.abs(event.clientX - touch.x);
+          const dy = Math.abs(event.clientY - touch.y);
+          if (!touch.dragging && dx > 4 && dx > dy) touch.dragging = true;
+          if (touch.dragging) updateFromTouch(event);
+        });
+        slider.addEventListener('pointerup', event => {
+          if (touch?.id !== event.pointerId) return;
+          if (touch.dragging || Math.abs(event.clientY - touch.y) <= 4) updateFromTouch(event);
+          touch = null;
+        });
+        slider.addEventListener('lostpointercapture', () => { touch = null; });
       }
       const num = (id) => Number($(id).value);
       function prepare() {
